@@ -122,4 +122,33 @@ public class AuthenticationController {
                         .build()
         );
     }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<ApiResponse<Void>> forgotPassword(
+            @Valid @RequestBody ForgotPasswordRequest forgotPasswordRequest
+    ) {
+        authenticationService.forgotPassword(forgotPasswordRequest);
+
+        return ResponseEntity.status(HttpStatus.OK).body(
+                ApiResponse.<Void>builder()
+                        .success(true)
+                        .message("Password reset email sent")
+                        .build()
+        );
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<ApiResponse<Void>> resetPassword(
+            @RequestParam String token,
+           @Valid @RequestBody ResetPasswordRequest resetPasswordRequest
+    ) {
+        authenticationService.resetPassword(token, resetPasswordRequest);
+
+        return ResponseEntity.status(HttpStatus.OK).body(
+                ApiResponse.<Void>builder()
+                        .success(true)
+                        .message("Password reset successfully")
+                        .build()
+        );
+    }
 }

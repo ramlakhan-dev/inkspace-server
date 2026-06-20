@@ -143,7 +143,7 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.INTERNAL_SERVER_ERROR.value())
                 .error(HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase())
                 .success(false)
-                .message("Something went wrong")
+                .message("Something went wrong" + exception.getLocalizedMessage())
                 .path(request.getRequestURI())
                 .build();
 

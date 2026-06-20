@@ -1,10 +1,12 @@
 package com.rl.inkspace.service;
 
 import com.rl.inkspace.dto.*;
+import com.rl.inkspace.entity.PasswordResetToken;
 import com.rl.inkspace.entity.RefreshToken;
 import com.rl.inkspace.entity.User;
 import com.rl.inkspace.entity.VerificationToken;
 import com.rl.inkspace.exception.*;
+import com.rl.inkspace.repository.PasswordResetTokenRepository;
 import com.rl.inkspace.repository.RefreshTokenRepository;
 import com.rl.inkspace.repository.UserRepository;
 import com.rl.inkspace.repository.VerificationTokenRepository;
@@ -31,6 +33,7 @@ public class AuthenticationService {
     private final AuthenticationManager authenticationManager;
     private final TokenService tokenService;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
 
     @Transactional
     public UserResponse signUp(SignUpRequest signUpRequest) {
@@ -173,5 +176,46 @@ public class AuthenticationService {
         String newAccessToken = tokenService.generateAccessToken(user);
 
         return newAccessToken;
+    }
+
+    @Transactional
+    public void forgotPassword(ForgotPasswordRequest forgotPasswordRequest) {
+
+        User user = userRepository.findByEmail(forgotPasswordRequest.getEmail())
+                .orElseThrow(() -> new UserNotFoundException("User not found"));
+
+        String token = UUID.randomUUID().toString();
+        String hashedToken = TokenUtil.hashToken(token);
+
+        PasswordResetToken passwordResetToken = PasswordResetToken.builder()
+                .token(hashedToken)
+                .expiresAt(LocalDateTime.now().plusHours(1))
+                .user(user)
+                .build();
+
+        passwordResetTokenRepository.save(passwordResetToken);
+
+        String resetLink = "http://localhost:4200/reset-password?token=" + token;
+
+        emailService.sendResetPasswordEmail(user.getEmail(), resetLink);
+    }
+
+    @Transactional
+    public void resetPassword(String token, ResetPasswordRequest resetPasswordRequest) {
+        String hashedToken = TokenUtil.hashToken(token);
+
+        PasswordResetToken passwordResetToken = passwordResetTokenRepository.findByToken(hashedToken)
+                .orElseThrow(() -> new InvalidTokenException("Invalid token"));
+
+        if (passwordResetToken.getExpiresAt().isBefore(LocalDateTime.now())) {
+            passwordResetTokenRepository.delete(passwordResetToken);
+            throw new TokenExpiredException("Reset token expired");
+        }
+
+        User user = passwordResetToken.getUser();
+
+        user.setPassword(passwordEncoder.encode(resetPasswordRequest.getPassword()));
+        userRepository.save(user);
+        passwordResetTokenRepository.delete(passwordResetToken);
     }
 }
